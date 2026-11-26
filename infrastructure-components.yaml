@@ -1,0 +1,886 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  labels:
+    cluster.x-k8s.io/provider: infrastructure-vz
+    control-plane: controller-manager
+  name: capi-vz-system
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.19.0
+  labels:
+    cluster.x-k8s.io/provider: infrastructure-vz
+  name: vzclusters.infrastructure.cluster.x-k8s.io
+spec:
+  group: infrastructure.cluster.x-k8s.io
+  names:
+    categories:
+    - cluster-api
+    kind: VZCluster
+    listKind: VZClusterList
+    plural: vzclusters
+    shortNames:
+    - vzc
+    singular: vzcluster
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - description: Cluster
+      jsonPath: .metadata.labels['cluster\.x-k8s\.io/cluster-name']
+      name: Cluster
+      type: string
+    - description: Cluster infrastructure is ready
+      jsonPath: .status.initialization.provisioned
+      name: Ready
+      type: string
+    - description: API Endpoint host
+      jsonPath: .spec.controlPlaneEndpoint.host
+      name: Endpoint
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: VZCluster is the Schema for the vzclusters API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec is the VZCluster spec.
+            properties:
+              controlPlaneEndpoint:
+                description: |-
+                  controlPlaneEndpoint represents the endpoint used to communicate with the
+                  control plane.
+
+                  Virtualization.framework has no load balancer. For this experimental
+                  single-node provider the endpoint is the address of the single control
+                  plane VM (or a user-provided static address). The provider does not
+                  provision a load balancer; it only validates and stores the endpoint.
+                minProperties: 1
+                properties:
+                  host:
+                    description: host is the hostname or IP address on which the API
+                      server is serving.
+                    maxLength: 512
+                    minLength: 1
+                    type: string
+                  port:
+                    description: port is the port on which the API server is serving.
+                    format: int32
+                    maximum: 65535
+                    minimum: 1
+                    type: integer
+                type: object
+              failureDomains:
+                description: |-
+                  failureDomains is an optional list of failure domain names that machines
+                  may be placed into. vz failure domains are purely informational in this
+                  provider (there is only ever one host); the provider does not enforce
+                  placement.
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: set
+              host:
+                description: |-
+                  host is the name or address of the vz host (the Mac running capvz-daemon)
+                  that VMs are created on. It is recorded in the machine providerID
+                  (vz://<host>/<vmid>) and is informational for the single-host dev layout.
+                  Defaults to "localhost" when empty.
+                type: string
+            type: object
+          status:
+            description: status is the VZCluster status.
+            properties:
+              conditions:
+                description: conditions represents the observations of a VZCluster's
+                  current state.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                maxItems: 32
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              failureDomains:
+                description: |-
+                  failureDomains is a list of failure domain information surfaced for the
+                  Cluster API topology.
+                items:
+                  description: |-
+                    FailureDomain is the Schema for Cluster API failure domains.
+                    It allows controllers to understand how many failure domains a cluster can optionally span across.
+                  properties:
+                    attributes:
+                      additionalProperties:
+                        type: string
+                      description: attributes is a free form map of attributes an
+                        infrastructure provider might use or require.
+                      type: object
+                    controlPlane:
+                      description: controlPlane determines if this failure domain
+                        is suitable for use by control plane machines.
+                      type: boolean
+                    name:
+                      description: name is the name of the failure domain.
+                      maxLength: 256
+                      minLength: 1
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
+              initialization:
+                description: |-
+                  initialization provides observations of the VZCluster initialization
+                  process. NOTE: fields in this struct are part of the Cluster API contract
+                  and are used to orchestrate initial Cluster provisioning.
+                minProperties: 1
+                properties:
+                  provisioned:
+                    description: |-
+                      provisioned is true when the infrastructure provider reports that the
+                      Cluster's infrastructure is fully provisioned.
+                      NOTE: this field is part of the Cluster API contract.
+                    type: boolean
+                type: object
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.19.0
+  labels:
+    cluster.x-k8s.io/provider: infrastructure-vz
+  name: vzclustertemplates.infrastructure.cluster.x-k8s.io
+spec:
+  group: infrastructure.cluster.x-k8s.io
+  names:
+    categories:
+    - cluster-api
+    kind: VZClusterTemplate
+    listKind: VZClusterTemplateList
+    plural: vzclustertemplates
+    shortNames:
+    - vzct
+    singular: vzclustertemplate
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: VZClusterTemplate is the Schema for the vzclustertemplates API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec is the VZClusterTemplate spec.
+            properties:
+              template:
+                description: template is the VZCluster template.
+                properties:
+                  metadata:
+                    description: metadata is the standard object metadata for the
+                      templated cluster.
+                    type: object
+                  spec:
+                    description: spec is the VZCluster spec to stamp out.
+                    properties:
+                      controlPlaneEndpoint:
+                        description: |-
+                          controlPlaneEndpoint represents the endpoint used to communicate with the
+                          control plane.
+
+                          Virtualization.framework has no load balancer. For this experimental
+                          single-node provider the endpoint is the address of the single control
+                          plane VM (or a user-provided static address). The provider does not
+                          provision a load balancer; it only validates and stores the endpoint.
+                        minProperties: 1
+                        properties:
+                          host:
+                            description: host is the hostname or IP address on which
+                              the API server is serving.
+                            maxLength: 512
+                            minLength: 1
+                            type: string
+                          port:
+                            description: port is the port on which the API server
+                              is serving.
+                            format: int32
+                            maximum: 65535
+                            minimum: 1
+                            type: integer
+                        type: object
+                      failureDomains:
+                        description: |-
+                          failureDomains is an optional list of failure domain names that machines
+                          may be placed into. vz failure domains are purely informational in this
+                          provider (there is only ever one host); the provider does not enforce
+                          placement.
+                        items:
+                          type: string
+                        type: array
+                        x-kubernetes-list-type: set
+                      host:
+                        description: |-
+                          host is the name or address of the vz host (the Mac running capvz-daemon)
+                          that VMs are created on. It is recorded in the machine providerID
+                          (vz://<host>/<vmid>) and is informational for the single-host dev layout.
+                          Defaults to "localhost" when empty.
+                        type: string
+                    type: object
+                required:
+                - spec
+                type: object
+            required:
+            - template
+            type: object
+        type: object
+    served: true
+    storage: true
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.19.0
+  labels:
+    cluster.x-k8s.io/provider: infrastructure-vz
+  name: vzmachines.infrastructure.cluster.x-k8s.io
+spec:
+  group: infrastructure.cluster.x-k8s.io
+  names:
+    categories:
+    - cluster-api
+    kind: VZMachine
+    listKind: VZMachineList
+    plural: vzmachines
+    shortNames:
+    - vzm
+    singular: vzmachine
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - description: Cluster to which this VZMachine belongs
+      jsonPath: .metadata.labels['cluster\.x-k8s\.io/cluster-name']
+      name: Cluster
+      type: string
+    - description: Machine ready status
+      jsonPath: .status.initialization.provisioned
+      name: Ready
+      type: string
+    - description: vz VM state
+      jsonPath: .status.vmState
+      name: State
+      type: string
+    - description: Provider ID
+      jsonPath: .spec.providerID
+      name: ProviderID
+      type: string
+    - description: Machine object which owns this VZMachine
+      jsonPath: .metadata.ownerReferences[?(@.kind=="Machine")].name
+      name: Machine
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: VZMachine is the Schema for the vzmachines API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec is the VZMachine spec.
+            properties:
+              cpuCount:
+                default: 2
+                description: cpuCount is the number of virtual CPUs assigned to the
+                  VM.
+                format: int32
+                minimum: 1
+                type: integer
+              image:
+                description: |-
+                  image is the path, on the vz host (the Mac), to the Apple-Silicon (arm64)
+                  cloud-init enabled base disk image used as the VM's operating system disk.
+                  The daemon copies this image for each VM it creates. The file must exist on
+                  the host; the provider does not download or build it. Use a raw/qcow2->raw
+                  arm64 cloud image (for example an Ubuntu arm64 cloud image converted to
+                  raw); Virtualization.framework boots it via an EFI boot loader.
+                minLength: 1
+                type: string
+              memoryMiB:
+                default: 2048
+                description: memoryMiB is the memory of the VM, in MiB.
+                format: int32
+                minimum: 512
+                type: integer
+              providerID:
+                description: |-
+                  providerID is the vz VM identity formatted as vz://<host>/<vmid>, where
+                  <host> is VZCluster.spec.host and <vmid> is the UUID the daemon assigns the
+                  VM. It is set by the controller once the VM exists.
+                type: string
+              vmName:
+                description: |-
+                  vmName is the name the VM has (or will have) on the vz host. When set, the
+                  provider looks up an existing VM by this exact name and adopts it if it
+                  already exists; otherwise it creates one with this name. This is the key to
+                  the "boot node zero out of band, then let the provider adopt it" workflow.
+                  When empty, the provider derives the name from the owning Machine's name.
+                maxLength: 100
+                type: string
+            required:
+            - image
+            type: object
+          status:
+            description: status is the VZMachine status.
+            properties:
+              addresses:
+                description: addresses contains the associated addresses for the vz
+                  VM.
+                items:
+                  description: MachineAddress contains information for the node's
+                    address.
+                  properties:
+                    address:
+                      description: address is the machine address.
+                      maxLength: 256
+                      minLength: 1
+                      type: string
+                    type:
+                      description: type is the machine address type, one of Hostname,
+                        ExternalIP, InternalIP, ExternalDNS or InternalDNS.
+                      enum:
+                      - Hostname
+                      - ExternalIP
+                      - InternalIP
+                      - ExternalDNS
+                      - InternalDNS
+                      type: string
+                  required:
+                  - address
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-type: atomic
+              adopted:
+                description: |-
+                  adopted is true when the VM backing this machine was pre-existing on the
+                  host and adopted by the provider rather than created by it.
+                type: boolean
+              conditions:
+                description: conditions defines current service state of the VZMachine.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                maxItems: 32
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              initialization:
+                description: |-
+                  initialization provides observations of the VZMachine initialization
+                  process. NOTE: fields in this struct are part of the Cluster API contract.
+                minProperties: 1
+                properties:
+                  provisioned:
+                    description: |-
+                      provisioned is true when the infrastructure provider reports that the
+                      Machine's infrastructure is fully provisioned.
+                      NOTE: this field is part of the Cluster API contract.
+                    type: boolean
+                type: object
+              vmState:
+                description: vmState is the last observed provider view of the VM
+                  state.
+                type: string
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.19.0
+  labels:
+    cluster.x-k8s.io/provider: infrastructure-vz
+  name: vzmachinetemplates.infrastructure.cluster.x-k8s.io
+spec:
+  group: infrastructure.cluster.x-k8s.io
+  names:
+    categories:
+    - cluster-api
+    kind: VZMachineTemplate
+    listKind: VZMachineTemplateList
+    plural: vzmachinetemplates
+    shortNames:
+    - vzmt
+    singular: vzmachinetemplate
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: VZMachineTemplate is the Schema for the vzmachinetemplates API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec is the VZMachineTemplate spec.
+            properties:
+              template:
+                description: template is the VZMachine template.
+                properties:
+                  metadata:
+                    description: metadata is the standard object metadata for the
+                      templated machine.
+                    type: object
+                  spec:
+                    description: spec is the VZMachine spec to stamp out.
+                    properties:
+                      cpuCount:
+                        default: 2
+                        description: cpuCount is the number of virtual CPUs assigned
+                          to the VM.
+                        format: int32
+                        minimum: 1
+                        type: integer
+                      image:
+                        description: |-
+                          image is the path, on the vz host (the Mac), to the Apple-Silicon (arm64)
+                          cloud-init enabled base disk image used as the VM's operating system disk.
+                          The daemon copies this image for each VM it creates. The file must exist on
+                          the host; the provider does not download or build it. Use a raw/qcow2->raw
+                          arm64 cloud image (for example an Ubuntu arm64 cloud image converted to
+                          raw); Virtualization.framework boots it via an EFI boot loader.
+                        minLength: 1
+                        type: string
+                      memoryMiB:
+                        default: 2048
+                        description: memoryMiB is the memory of the VM, in MiB.
+                        format: int32
+                        minimum: 512
+                        type: integer
+                      providerID:
+                        description: |-
+                          providerID is the vz VM identity formatted as vz://<host>/<vmid>, where
+                          <host> is VZCluster.spec.host and <vmid> is the UUID the daemon assigns the
+                          VM. It is set by the controller once the VM exists.
+                        type: string
+                      vmName:
+                        description: |-
+                          vmName is the name the VM has (or will have) on the vz host. When set, the
+                          provider looks up an existing VM by this exact name and adopts it if it
+                          already exists; otherwise it creates one with this name. This is the key to
+                          the "boot node zero out of band, then let the provider adopt it" workflow.
+                          When empty, the provider derives the name from the owning Machine's name.
+                        maxLength: 100
+                        type: string
+                    required:
+                    - image
+                    type: object
+                required:
+                - spec
+                type: object
+            required:
+            - template
+            type: object
+        type: object
+    served: true
+    storage: true
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  labels:
+    cluster.x-k8s.io/provider: infrastructure-vz
+  name: capi-vz-manager
+  namespace: capi-vz-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  labels:
+    cluster.x-k8s.io/provider: infrastructure-vz
+  name: capi-vz-leader-election-role
+  namespace: capi-vz-system
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - coordination.k8s.io
+  resources:
+  - leases
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - ""
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    cluster.x-k8s.io/provider: infrastructure-vz
+  name: capi-vz-manager-role
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - events
+  verbs:
+  - create
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - cluster.x-k8s.io
+  resources:
+  - clusters
+  - clusters/status
+  - machines
+  - machines/status
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - infrastructure.cluster.x-k8s.io
+  resources:
+  - vzclusters
+  - vzmachines
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - infrastructure.cluster.x-k8s.io
+  resources:
+  - vzclusters/finalizers
+  - vzmachines/finalizers
+  verbs:
+  - update
+- apiGroups:
+  - infrastructure.cluster.x-k8s.io
+  resources:
+  - vzclusters/status
+  - vzmachines/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - infrastructure.cluster.x-k8s.io
+  resources:
+  - vzclustertemplates
+  - vzmachinetemplates
+  verbs:
+  - get
+  - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  labels:
+    cluster.x-k8s.io/provider: infrastructure-vz
+  name: capi-vz-leader-election-rolebinding
+  namespace: capi-vz-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: capi-vz-leader-election-role
+subjects:
+- kind: ServiceAccount
+  name: capi-vz-manager
+  namespace: capi-vz-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    cluster.x-k8s.io/provider: infrastructure-vz
+  name: capi-vz-manager-rolebinding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: capi-vz-manager-role
+subjects:
+- kind: ServiceAccount
+  name: capi-vz-manager
+  namespace: capi-vz-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    cluster.x-k8s.io/provider: infrastructure-vz
+    control-plane: controller-manager
+  name: capi-vz-controller-manager
+  namespace: capi-vz-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/provider: infrastructure-vz
+      control-plane: controller-manager
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/provider: infrastructure-vz
+        control-plane: controller-manager
+    spec:
+      containers:
+      - args:
+        - --leader-elect
+        - --vz-daemon-endpoint=$(VZ_DAEMON_ENDPOINT)
+        command:
+        - /manager
+        env:
+        - name: VZ_DAEMON_ENDPOINT
+          value: host.docker.internal:7443
+        - name: VZ_DAEMON_TOKEN
+          valueFrom:
+            secretKeyRef:
+              key: token
+              name: capvz-daemon-token
+        image: ghcr.io/klotho-k8s/cluster-api-provider-vz:v0.1.0
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8081
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        name: manager
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: 8081
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        resources:
+          limits:
+            cpu: 500m
+            memory: 256Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+      serviceAccountName: capi-vz-manager
+      terminationGracePeriodSeconds: 10

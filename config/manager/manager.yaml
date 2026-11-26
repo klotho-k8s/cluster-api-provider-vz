@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  labels:
+    control-plane: controller-manager
+    cluster.x-k8s.io/provider: infrastructure-vz
+  name: system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: controller-manager
+  namespace: system
+  labels:
+    control-plane: controller-manager
+    cluster.x-k8s.io/provider: infrastructure-vz
+spec:
+  selector:
+    matchLabels:
+      control-plane: controller-manager
+      cluster.x-k8s.io/provider: infrastructure-vz
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        control-plane: controller-manager
+        cluster.x-k8s.io/provider: infrastructure-vz
+    spec:
+      # The controller is an ordinary Linux pod. It never links
+      # Virtualization.framework: it drives VMs by calling capvz-daemon on the
+      # Mac host over gRPC. Point it at the daemon with --vz-daemon-endpoint and
+      # supply the shared bearer token from a Secret (see the README).
+      containers:
+        - command:
+            - /manager
+          args:
+            - --leader-elect
+            - --vz-daemon-endpoint=$(VZ_DAEMON_ENDPOINT)
+          image: controller:latest
+          name: manager
+          env:
+            - name: VZ_DAEMON_ENDPOINT
+              value: "host.docker.internal:7443"
+            - name: VZ_DAEMON_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: capvz-daemon-token
+                  key: token
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            limits:
+              cpu: 500m
+              memory: 256Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+      serviceAccountName: manager
+      terminationGracePeriodSeconds: 10

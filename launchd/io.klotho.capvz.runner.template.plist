@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  REFERENCE ONLY. This is the per-VM runner service that capvz-daemon generates
+  and writes for each VM; you do not install this by hand. The daemon fills the
+  __PLACEHOLDER__ values from its registry entry and bootstraps it into your
+  gui/<uid> domain (see cmd/capvz-daemon/launchd.go, runnerPlistTemplate).
+
+  The label is io.klotho.capvz.<vmid>, one per VM. KeepAlive is
+  SuccessfulExit=false so a clean guest shutdown (runner exits 0) is NOT
+  relaunched, while a crash is — which is what makes "bouncing the daemon never
+  kills VMs" safe without resurrecting VMs you deleted.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>io.klotho.capvz.__VMID__</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/capvz/capvz-runner</string>
+    <string>--vmid=__VMID__</string>
+    <string>--name=__NAME__</string>
+    <string>--cluster=__CLUSTER__</string>
+    <string>--machine=__MACHINE__</string>
+    <string>--disk=__DISK_IMAGE__</string>
+    <string>--seed=__SEED_IMAGE__</string>
+    <string>--efi-store=__EFI_STORE__</string>
+    <string>--cpus=__CPU_COUNT__</string>
+    <string>--memory-bytes=__MEMORY_BYTES__</string>
+    <string>--mac=__MAC__</string>
+    <string>--control-socket=__CONTROL_SOCKET__</string>
+  </array>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>__LOG_PATH__</string>
+  <key>StandardErrorPath</key>
+  <string>__LOG_PATH__</string>
+  <key>ProcessType</key>
+  <string>Interactive</string>
+</dict>
+</plist>

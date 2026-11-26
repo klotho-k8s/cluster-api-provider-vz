@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Codesigning entitlements for capvz-runner (and, if you prefer to sign it too,
+  capvz-daemon). The runner is the process that links Virtualization.framework,
+  so it is the binary that MUST carry com.apple.security.virtualization — without
+  it, VM creation fails at runtime.
+
+  All runners are the SAME binary (capvz-daemon launches one capvz-runner process
+  per VM), so you sign capvz-runner ONCE. Run (see the Makefile "sign" target and
+  the README): codesign with this entitlements file and an ad-hoc identity
+  against ./bin/capvz-runner.
+
+  An ad-hoc signature is enough for local development on your own Mac. The
+  default NAT networking needs only the virtualization entitlement. For BRIDGED
+  networking, add com.apple.vm.networking (shown below); note that entitlement
+  normally needs a provisioning profile from Apple, so stick to NAT unless you
+  have one.
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.virtualization</key>
+  <true/>
+  <!--
+  Uncomment for bridged networking (requires an Apple-issued provisioning profile):
+  <key>com.apple.vm.networking</key>
+  <true/>
+  -->
+</dict>
+</plist>

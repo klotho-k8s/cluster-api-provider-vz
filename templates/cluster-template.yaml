@@ -1,0 +1,77 @@
+# Flat, single-node Cluster API topology for the vz infrastructure provider.
+#
+# This is the EXPERIMENTAL single-node dev layout: one control-plane VM, no
+# workers, on one Apple-Silicon Mac. The control plane endpoint is NOT
+# provisioned by this provider (Virtualization.framework has no load balancer):
+# set ${CONTROL_PLANE_ENDPOINT_HOST} to the address the single control-plane VM
+# will have (or a static address you manage). Values in ${...} are substituted
+# by `clusterctl generate cluster`.
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
+kind: VZCluster
+metadata:
+  name: ${CLUSTER_NAME}
+  namespace: ${NAMESPACE}
+spec:
+  host: ${VZ_HOST:=localhost}
+  controlPlaneEndpoint:
+    host: ${CONTROL_PLANE_ENDPOINT_HOST}
+    port: 6443
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  name: ${CLUSTER_NAME}
+  namespace: ${NAMESPACE}
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks:
+        - 192.168.0.0/16
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: VZCluster
+    name: ${CLUSTER_NAME}
+  controlPlaneRef:
+    apiGroup: controlplane.cluster.x-k8s.io
+    kind: KubeadmControlPlane
+    name: ${CLUSTER_NAME}-control-plane
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
+kind: VZMachineTemplate
+metadata:
+  name: ${CLUSTER_NAME}-control-plane
+  namespace: ${NAMESPACE}
+spec:
+  template:
+    spec:
+      # Path, on the Mac host, to a raw arm64 cloud-init enabled Linux image.
+      image: ${VZ_IMAGE_PATH}
+      cpuCount: 2
+      memoryMiB: 4096
+---
+apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+kind: KubeadmControlPlane
+metadata:
+  name: ${CLUSTER_NAME}-control-plane
+  namespace: ${NAMESPACE}
+spec:
+  replicas: 1
+  version: ${KUBERNETES_VERSION}
+  machineTemplate:
+    infrastructureRef:
+      apiGroup: infrastructure.cluster.x-k8s.io
+      kind: VZMachineTemplate
+      name: ${CLUSTER_NAME}-control-plane
+  kubeadmConfigSpec:
+    initConfiguration:
+      nodeRegistration:
+        kubeletExtraArgs:
+          - name: provider-id
+            value: "vz://${VZ_HOST:=localhost}/{{ ds.meta_data.instance_id }}"
+    clusterConfiguration: {}
+    joinConfiguration:
+      nodeRegistration:
+        kubeletExtraArgs:
+          - name: provider-id
+            value: "vz://${VZ_HOST:=localhost}/{{ ds.meta_data.instance_id }}"

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  LaunchAgent for capvz-daemon.
+
+  Install it per-user so the daemon runs in your GUI session and can bootstrap
+  per-VM runner services into your gui/<uid> launchd domain:
+
+    cp launchd/io.klotho.capvz.daemon.plist ~/Library/LaunchAgents/
+    # edit the paths and token file below to match your install, then:
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.klotho.capvz.daemon.plist
+    launchctl enable   gui/$(id -u)/io.klotho.capvz.daemon
+
+  KeepAlive keeps the daemon up and relaunches it on logout/login and crash;
+  because every VM is its own launchd-managed runner, bouncing the daemon never
+  stops a VM, and the daemon re-adopts the live runners when it comes back.
+
+  Replace /opt/capvz with wherever you installed the signed binaries, and point
+  TokenFile at a file (chmod 600) holding the shared bearer token.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>io.klotho.capvz.daemon</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/capvz/capvz-daemon</string>
+    <string>run</string>
+    <string>--data-dir=/opt/capvz/data</string>
+    <string>--run-dir=/tmp/capvz</string>
+    <string>--runner-bin=/opt/capvz/capvz-runner</string>
+    <string>--token-file=/opt/capvz/data/token</string>
+    <!-- bind the Mac's LAN IP so the in-cluster controller can reach it, and add it to the cert SANs -->
+    <string>--listen=0.0.0.0:7443</string>
+    <string>--tls-hosts=host.docker.internal</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Interactive</string>
+  <key>StandardOutPath</key>
+  <string>/opt/capvz/data/daemon.log</string>
+  <key>StandardErrorPath</key>
+  <string>/opt/capvz/data/daemon.log</string>
+</dict>
+</plist>

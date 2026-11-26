@@ -1,0 +1,95 @@
+name: release
+
+# Builds the Linux controller image and publishes it to GHCR using the
+# Actions-provided GITHUB_TOKEN (packages: write) — no personal access token.
+# A separate macos-latest job compiles the darwin daemon + runner (which link
+# Apple's Virtualization.framework via cgo and cannot be built on Linux) so CI
+# verifies that code even though the image build cannot.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Extra image tag to publish (e.g. v0.1.0)"
+        required: false
+        default: "v0.1.0"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  # Compile-check the darwin binaries on a real Mac. This is the only place the
+  # Virtualization.framework cgo code (cmd/capvz-runner/run_darwin.go) is built;
+  # it is unsigned here (codesigning with the entitlement happens on the user's
+  # Mac). We also build the daemon and run the portable unit tests.
+  darwin:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - name: Build capvz-runner (cgo into Virtualization.framework, unsigned)
+        run: CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -o bin/capvz-runner ./cmd/capvz-runner
+      - name: Build capvz-daemon
+        run: GOOS=darwin GOARCH=arm64 go build -o bin/capvz-daemon ./cmd/capvz-daemon
+      - name: Unit tests
+        run: CGO_ENABLED=0 go test ./... -count=1
+
+  # Compile-check the Linux controller side and run vet.
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - name: Vet + build (controller)
+        run: |
+          GOOS=linux CGO_ENABLED=0 go vet ./...
+          GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ./...
+      - name: Unit tests
+        run: CGO_ENABLED=0 go test ./... -count=1
+
+  image:
+    # Only publish the image on branch/tag pushes, not on PRs.
+    if: github.event_name != 'pull_request'
+    needs: [linux, darwin]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/klotho-k8s/cluster-api-provider-vz
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=tag
+            type=sha,format=short
+            type=raw,value=${{ github.event.inputs.tag }},enable=${{ github.event_name == 'workflow_dispatch' }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.linux
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

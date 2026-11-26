@@ -1,0 +1,22 @@
+# Binaries
+/bin/
+/manager
+/capvz-daemon
+/capvz-runner
+*.exe
+*.test
+
+# Build / coverage output
+cover.out
+*.out
+
+# Local tooling bin (protoc plugins)
+/.tmpbin/
+
+# Local editor / OS cruft
+.idea/
+.vscode/
+.DS_Store
+
+# clusterctl / kustomize render output
+/out/

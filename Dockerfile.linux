@@ -1,0 +1,28 @@
+# Build the manager as a Linux image for in-cluster deployment.
+#
+# This image runs the controller as an ordinary Linux pod. It never links
+# Virtualization.framework (macOS/cgo only): it drives VMs by calling
+# capvz-daemon on the Mac host over gRPC (--vz-daemon-endpoint /
+# VZ_DAEMON_ENDPOINT). The daemon and runner are built separately on macOS (see
+# the Makefile's build-daemon/build-runner targets and the macOS CI job).
+FROM golang:1.26 AS builder
+WORKDIR /workspace
+COPY go.mod go.mod
+COPY go.sum go.sum
+RUN go mod download
+COPY api/ api/
+COPY cmd/ cmd/
+COPY internal/ internal/
+COPY pkg/ pkg/
+COPY proto/ proto/
+# CGO is off: the controller is pure Go. The darwin-only vz dependency is never
+# compiled here (its files are build-tagged darwin and nothing in cmd/manager
+# imports it).
+ENV GOOS=linux GOARCH=amd64 CGO_ENABLED=0
+RUN go build -ldflags="-s -w" -o manager ./cmd/manager
+
+FROM gcr.io/distroless/static:nonroot
+WORKDIR /
+COPY --from=builder /workspace/manager /manager
+USER 65532:65532
+ENTRYPOINT ["/manager"]

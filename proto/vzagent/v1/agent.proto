@@ -1,0 +1,77 @@
+// Package vzagent defines the gRPC contract between the Cluster API vz
+// controller (client) and the capvz-daemon (server). The daemon runs on the
+// macOS/Apple-Silicon host and manages one runner process per VM via launchd;
+// the controller, running as a Linux pod in the workload cluster, drives it
+// over this API and never touches Virtualization.framework itself.
+syntax = "proto3";
+
+package vzagent.v1;
+
+option go_package = "github.com/klotho-k8s/cluster-api-provider-vz/proto/vzagent/v1;vzagentv1";
+
+// VZAgent is the VM-lifecycle surface the controller calls on the daemon. It
+// mirrors pkg/vz.Client. Every RPC is authenticated with a bearer token (see
+// the daemon's auth interceptor) over TLS. The daemon holds no VM objects of
+// its own: each RPC is realized by driving the right launchd-managed runner.
+service VZAgent {
+  rpc Exists(ExistsRequest) returns (ExistsResponse);
+  rpc GetVM(GetVMRequest) returns (VMResponse);
+  rpc CreateVM(CreateVMRequest) returns (VMResponse);
+  rpc StartVM(NameRequest) returns (Empty);
+  rpc StopVM(StopVMRequest) returns (Empty);
+  rpc RemoveVM(NameRequest) returns (Empty);
+  rpc AttachCloudInit(AttachCloudInitRequest) returns (Empty);
+  rpc GetIPAddresses(NameRequest) returns (IPAddressesResponse);
+  rpc ListVMs(Empty) returns (ListVMsResponse);
+}
+
+message Empty {}
+
+// VM mirrors pkg/vz.VM.
+message VM {
+  string name = 1;
+  string id = 2;           // the vmid (a UUID the daemon assigns)
+  string state = 3;        // "Running", "Stopped", "Starting", "Stopping", "Error"
+  int32 cpu_count = 4;
+  int64 memory_bytes = 5;
+  string disk_image = 6;   // path, on the Mac host, to the VM's boot disk
+  string notes = 7;        // ownership marker
+}
+
+message NameRequest { string name = 1; }
+
+message ExistsRequest { string name = 1; }
+message ExistsResponse { bool exists = 1; }
+
+message GetVMRequest { string name = 1; }
+
+// VMResponse carries a VM for GetVM and CreateVM.
+message VMResponse { VM vm = 1; }
+
+// CreateVMRequest mirrors pkg/vz.CreateVMInput.
+message CreateVMRequest {
+  string name = 1;
+  int64 memory_bytes = 2;
+  int32 cpu_count = 3;
+  string disk_image = 4;   // base cloud image path on the host; the daemon copies it per VM
+  string notes = 5;
+}
+
+message StopVMRequest {
+  string name = 1;
+  bool force = 2;
+}
+
+// AttachCloudInitRequest carries the cloud-init user-data for a VM. The daemon
+// builds the NoCloud "cidata" seed ISO on the host (under its own data dir) from
+// these bytes and records it for the runner to attach as a second virtio-block
+// device, so no ISO path is shared across the Linux/macOS boundary. The
+// meta-data (instance-id, local-hostname) is derived from name.
+message AttachCloudInitRequest {
+  string name = 1;
+  bytes user_data = 2;
+}
+
+message IPAddressesResponse { repeated string ip_addresses = 1; }
+
+message ListVMsResponse { repeated VM vms = 1; }

@@ -1,0 +1,107 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.19.0
+  name: vzclustertemplates.infrastructure.cluster.x-k8s.io
+spec:
+  group: infrastructure.cluster.x-k8s.io
+  names:
+    categories:
+    - cluster-api
+    kind: VZClusterTemplate
+    listKind: VZClusterTemplateList
+    plural: vzclustertemplates
+    shortNames:
+    - vzct
+    singular: vzclustertemplate
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: VZClusterTemplate is the Schema for the vzclustertemplates API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec is the VZClusterTemplate spec.
+            properties:
+              template:
+                description: template is the VZCluster template.
+                properties:
+                  metadata:
+                    description: metadata is the standard object metadata for the
+                      templated cluster.
+                    type: object
+                  spec:
+                    description: spec is the VZCluster spec to stamp out.
+                    properties:
+                      controlPlaneEndpoint:
+                        description: |-
+                          controlPlaneEndpoint represents the endpoint used to communicate with the
+                          control plane.
+
+                          Virtualization.framework has no load balancer. For this experimental
+                          single-node provider the endpoint is the address of the single control
+                          plane VM (or a user-provided static address). The provider does not
+                          provision a load balancer; it only validates and stores the endpoint.
+                        minProperties: 1
+                        properties:
+                          host:
+                            description: host is the hostname or IP address on which
+                              the API server is serving.
+                            maxLength: 512
+                            minLength: 1
+                            type: string
+                          port:
+                            description: port is the port on which the API server
+                              is serving.
+                            format: int32
+                            maximum: 65535
+                            minimum: 1
+                            type: integer
+                        type: object
+                      failureDomains:
+                        description: |-
+                          failureDomains is an optional list of failure domain names that machines
+                          may be placed into. vz failure domains are purely informational in this
+                          provider (there is only ever one host); the provider does not enforce
+                          placement.
+                        items:
+                          type: string
+                        type: array
+                        x-kubernetes-list-type: set
+                      host:
+                        description: |-
+                          host is the name or address of the vz host (the Mac running capvz-daemon)
+                          that VMs are created on. It is recorded in the machine providerID
+                          (vz://<host>/<vmid>) and is informational for the single-host dev layout.
+                          Defaults to "localhost" when empty.
+                        type: string
+                    type: object
+                required:
+                - spec
+                type: object
+            required:
+            - template
+            type: object
+        type: object
+    served: true
+    storage: true
