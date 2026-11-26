@@ -39,7 +39,7 @@ jobs:
       - name: Build capvz-daemon
         run: GOOS=darwin GOARCH=arm64 go build -o bin/capvz-daemon ./cmd/capvz-daemon
       - name: Unit tests
-        run: CGO_ENABLED=0 go test ./... -count=1
+        run: CGO_ENABLED=1 go test ./... -count=1
 
   # Compile-check the Linux controller side and run vet.
   linux:
